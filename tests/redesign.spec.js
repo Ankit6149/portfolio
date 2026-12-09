@@ -81,12 +81,12 @@ test("portfolio preserves one continuous world and builds Studio as an in-world 
   await expect(world).toHaveAttribute("data-folio-open", "true");
   await expect(page.locator(".world-folio")).toHaveCount(1);
   await expect(page.locator(".world-folio__ornament")).toHaveAttribute("src", "/portfolio-world/ui/cream-gold-frame.png");
-  await expect(page.locator(".world-folio h2")).toHaveText("The Wild Oasis");
+  await expect(page.locator(".world-folio h2")).toHaveText("Second Source");
   await expect(studioInteraction).toHaveCSS("pointer-events", "none");
   await captureScene(page, testInfo, "06-studio-folio");
 
-  await page.getByRole("button", { name: "Show CardXpert AI" }).click();
-  await expect(page.locator(".world-folio h2")).toHaveText("CardXpert AI");
+  await page.getByRole("button", { name: "Show Hardware Studio" }).click();
+  await expect(page.locator(".world-folio h2")).toHaveText("Hardware Studio");
 
   await page.getByRole("button", { name: "Close selected work" }).last().click();
   await expect(world).toHaveAttribute("data-folio-open", "false");
@@ -103,4 +103,21 @@ test("portfolio preserves one continuous world and builds Studio as an in-world 
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
   expect(failedResponses).toEqual([]);
+});
+
+
+test("direct work navigation is available before scrolling and with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/redesign", { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".continuous-world__video")).not.toHaveAttribute("src", /.+/);
+  await expect(page.getByRole("link", { name: "Research" })).toHaveAttribute("href", "/publications");
+  await expect(page.getByRole("link", { name: "Résumé" })).toHaveAttribute("href", "/resume");
+  await page.getByRole("button", { name: "Work", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Second Source" })).toBeVisible();
+  await expect(dialog.locator(".world-folio__close")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Work", exact: true })).toBeFocused();
 });

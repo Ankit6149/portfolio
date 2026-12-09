@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:redesign": "playwright test tests/redesign.spec.js"
+    "test:redesign": "playwright test tests/redesign.spec.js tests/living.spec.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

@@ -6,7 +6,34 @@ import { useEffect, useRef, useState } from "react";
 import { ReactLenis, useLenis } from "lenis/react";
 
 import frame01 from "../../portfolio-assets/PORTFOLIO_F01_ARRIVAL.png";
-import { featuredProjects } from "../../lib/site-data";
+// Public, repository-verified projects only. Keep the cinematic folio independent
+// of the historical portfolio archive and private or employer-related work.
+const featuredProjects = [
+  {
+    name: "Second Source",
+    type: "Developer tooling · behavioral verification",
+    stack: "Python / FastAPI / MCP",
+    summary: "Reconstruct the behavior of an authorized local HTTP API, then compare the independent candidate against held-out cases. The released CLI includes a bundled demo without a model key.",
+    highlights: ["Black-box evidence", "Held-out verification", "Local MCP server"],
+    live: "https://github.com/Ankit6149/second-source#quickstart",
+  },
+  {
+    name: "Hardware Studio",
+    type: "Experimental engineering workspace",
+    stack: "TypeScript / React / Next.js",
+    summary: "Import engineering artifacts, freeze revisions, and organize build and test evidence. The browser workspace is experimental; manufacturing outputs require qualified review.",
+    highlights: ["Revision integrity", "Artifact imports", "Build evidence"],
+    live: "https://github.com/Ankit6149/hardware-studio",
+  },
+  {
+    name: "SignalFlow Studio",
+    type: "Approval-first content preparation",
+    stack: "Next.js / React / AI integrations",
+    summary: "Turn a real thought, lesson or release note into reviewable drafts. The accepted owner workflow preserves evidence and exact approval before manual publication.",
+    highlights: ["Evidence-backed drafts", "Exact revision review", "Owner workflow"],
+    live: "https://github.com/Ankit6149/SignalFlow-Studio",
+  },
+];
 
 const MASTER_VIDEO = "/portfolio-world/master/master-scroll-1080p.mp4";
 const ORNATE_FRAME = "/portfolio-world/ui/cream-gold-frame.png";
@@ -47,24 +74,42 @@ function studioStrengthAtProgress(progress) {
 
 function StudioFolio({ onClose }) {
   const [projectIndex, setProjectIndex] = useState(0);
+  const frameRef = useRef(null);
   const project = featuredProjects[projectIndex];
 
   useEffect(() => {
+    const previousFocus = document.activeElement;
+    frameRef.current?.querySelector(".world-folio__close")?.focus();
     const handleKeyDown = (event) => {
+      if (event.key === "Tab") {
+        const controls = Array.from(frameRef.current?.querySelectorAll("button:not([disabled]), a[href]") || []);
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first && last) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last && first) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
       if (event.key === "Escape") onClose();
       if (event.key === "ArrowRight") setProjectIndex((index) => (index + 1) % featuredProjects.length);
       if (event.key === "ArrowLeft") setProjectIndex((index) => (index - 1 + featuredProjects.length) % featuredProjects.length);
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+    };
   }, [onClose]);
 
   return (
     <div className="world-folio" id="studio-folio" role="dialog" aria-modal="true" aria-labelledby="studio-folio-title">
       <button className="world-folio__scrim" type="button" aria-label="Close selected work" onClick={onClose} />
 
-      <section className="world-folio__frame" aria-label="Selected work folio">
+      <section ref={frameRef} className="world-folio__frame" aria-label="Selected work folio">
         <Image
           src={ORNATE_FRAME}
           alt=""
@@ -143,9 +188,18 @@ function ContinuousVideoWorld() {
   const [loadError, setLoadError] = useState(false);
   const [activeWorldId, setActiveWorldId] = useState("01");
   const [folioOpen, setFolioOpen] = useState(false);
+  const [motionAllowed, setMotionAllowed] = useState(false);
   const lenis = useLenis();
 
   const activeWorld = WORLDS.find((world) => world.id === activeWorldId) || WORLDS[0];
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setMotionAllowed(!preference.matches);
+    sync();
+    preference.addEventListener("change", sync);
+    return () => preference.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     if (!folioOpen) {
@@ -164,6 +218,7 @@ function ContinuousVideoWorld() {
   }, [folioOpen, lenis]);
 
   useEffect(() => {
+    if (!motionAllowed) return undefined;
     const tick = () => {
       const root = rootRef.current;
       const video = videoRef.current;
@@ -219,7 +274,7 @@ function ContinuousVideoWorld() {
 
     rafRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [metadataReady, folioOpen]);
+  }, [metadataReady, folioOpen, motionAllowed]);
 
   const updateBufferLabel = () => {
     const video = videoRef.current;
@@ -277,16 +332,16 @@ function ContinuousVideoWorld() {
           priority
           sizes="100vw"
           quality={100}
-          className={`continuous-world__poster${firstFrameReady ? " is-hidden" : ""}`}
+          className={`continuous-world__poster${firstFrameReady && motionAllowed ? " is-hidden" : ""}`}
         />
 
         <video
           ref={videoRef}
           className={`continuous-world__video${firstFrameReady ? " is-ready" : ""}`}
-          src={MASTER_VIDEO}
+          src={motionAllowed ? MASTER_VIDEO : undefined}
           muted
           playsInline
-          preload="auto"
+          preload={motionAllowed ? "auto" : "none"}
           disablePictureInPicture
           onLoadedMetadata={handleMetadata}
           onLoadedData={handleLoadedData}
@@ -301,6 +356,10 @@ function ContinuousVideoWorld() {
         <header className="continuous-world__header">
           <Link href="/redesign" className="continuous-world__brand">Ankit Bhardwaj</Link>
           <nav aria-label="Portfolio navigation">
+            <button className="continuous-world__nav-work" type="button" onClick={() => setFolioOpen(true)}>Work</button>
+            <Link href="/publications">Research</Link>
+            <Link href="/resume">Résumé</Link>
+            <a href="https://github.com/Ankit6149" target="_blank" rel="noreferrer">GitHub</a>
             <Link href="/contact">Contact</Link>
           </nav>
         </header>
@@ -312,9 +371,9 @@ function ContinuousVideoWorld() {
         </div>
 
         <div ref={introRef} className="continuous-world__intro">
-          <p>Scroll to move through the world</p>
+          <p>{motionAllowed ? "Scroll to explore the world · or use the navigation" : "Explore using the navigation"}</p>
           <h1>Ankit Bhardwaj</h1>
-          <span>Software, research, systems — and the questions that came before them.</span>
+          <span>Software engineer · Instrumentation &amp; Control, NSUT. Exploring how systems sense, adapt and become useful.</span>
         </div>
 
         <div ref={studioRef} className="world-studio-interaction" data-visible="false" style={{ "--studio-strength": 0 }}>
@@ -331,13 +390,13 @@ function ContinuousVideoWorld() {
           </button>
         </div>
 
-        {!firstFrameReady && !loadError ? (
+        {motionAllowed && !firstFrameReady && !loadError ? (
           <div className="continuous-world__loading" role="status">
             <span /> <b ref={loadingRef}>Preparing motion</b>
           </div>
         ) : null}
 
-        {loadError ? (
+        {motionAllowed && loadError ? (
           <div className="continuous-world__loading continuous-world__loading--error" role="status">
             Motion is unavailable. The high-resolution opening still remains visible.
           </div>
